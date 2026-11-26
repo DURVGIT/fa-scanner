@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FA Scanner">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="./manifest.json">
+<title>FA Verification Scanner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --accent: #2563eb; --accent2: #1e40af;
+    --text: #1e293b; --text2: #64748b; --border: #e2e8f0;
+    --green: #16a34a; --green-bg: #dcfce7; --red: #dc2626; --red-bg: #fee2e2;
+    --orange: #d97706; --orange-bg: #fef3c7;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100dvh;
+    padding: 0; overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom, 16px);
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; padding: 20px 16px 16px;
+    padding-top: calc(env(safe-area-inset-top, 12px) + 12px);
+  }
+  .header h1 { font-size: 1.2rem; font-weight: 700; }
+  .header p { font-size: 0.78rem; opacity: 0.85; margin-top: 2px; }
+  .header .firm { font-size: 0.7rem; opacity: 0.65; margin-top: 4px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; background: var(--card); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .tab {
+    flex: 1; padding: 12px; text-align: center; font-size: 0.82rem; font-weight: 600;
+    color: var(--text2); border: none; background: none; cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all 0.2s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Pages */
+  .page { display: none; padding: 12px; }
+  .page.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .card-title { font-size: 0.82rem; font-weight: 700; color: var(--text2); text-transform: uppercase;
+    letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  /* Scanner area */
+  #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+  #reader video { border-radius: 10px; }
+  .scan-status {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot.on { background: var(--green); animation: pulse 1.5s infinite; }
+  .dot.off { background: #cbd5e1; }
+  @keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.4; } }
+  .scan-label { font-size: 0.8rem; color: var(--text2); }
+
+  /* Buttons */
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 10px;
+    font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:active { background: var(--accent2); transform: scale(0.98); }
+  .btn-stop { background: var(--red); color: #fff; }
+  .btn-stop:active { background: #b91c1c; }
+  .btn-export { background: var(--green); color: #fff; }
+  .btn-export:disabled { background: #cbd5e1; }
+  .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text2); }
+  .btn-sm { padding: 10px 14px; font-size: 0.82rem; width: auto; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+
+  /* Input */
+  .input {
+    width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 0.88rem; margin-top: 10px; outline: none; transition: border 0.2s;
+  }
+  .input:focus { border-color: var(--accent); }
+  .input-label { font-size: 0.75rem; color: var(--text2); margin-top: 10px; margin-bottom: 4px; }
+
+  /* Employee name input */
+  .employee-bar {
+    display: flex; gap: 8px; align-items: center;
+    padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--border);
+  }
+  .employee-bar input {
+    flex: 1; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 0.85rem;
+  }
+
+  /* Counter */
+  .counter-box {
+    text-align: center; padding: 16px;
+  }
+  .counter-num { font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .counter-label { font-size: 0.75rem; color: var(--text2); margin-top: 4px; text-transform: uppercase;
+    letter-spacing: 1px; }
+
+  /* Last scan banner */
+  .last-scan {
+    background: var(--green-bg); border-radius: 10px; padding: 10px 12px;
+    margin-top: 10px; font-size: 0.82rem; color: #166534;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .last-scan .icon { font-size: 1.1rem; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    padding: 12px 24px; border-radius: 12px; font-size: 0.88rem; font-weight: 700;
+    z-index: 999; transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.success { background: var(--green); color: #fff; }
+  .toast.error { background: var(--red); color: #fff; }
+  .toast.duplicate { background: var(--orange); color: #fff; }
+
+  /* Table */
+  .table-wrap { overflow: auto; max-height: 50vh; border-radius: 10px;
+    border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+  th { background: #1e293b; color: #fff; padding: 10px 8px; text-align: left;
+    position: sticky; top: 0; z-index: 2; white-space: nowrap; font-weight: 600; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  tr:nth-child(even) { background: #f8fafc; }
+  .del-btn { background: none; border: none; color: var(--red); cursor: pointer;
+    font-size: 1.1rem; padding: 4px 8px; }
+
+  .empty { text-align: center; padding: 40px 20px; color: var(--text2); }
+  .empty .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .empty p { font-size: 0.85rem; }
+
+  /* Summary cards */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .summary-card {
+    background: var(--bg); border-radius: 10px; padding: 12px; text-align: center;
+  }
+  .summary-card .num { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+  .summary-card .label { font-size: 0.7rem; color: var(--text2); text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>FA Verification Scanner</h1>
+  <p>Scan QR codes on assets &middot; Export to Excel</p>
+  <div class="firm">Durv and Associates LLP</div>
+</div>
+
+<div class="employee-bar">
+  <input id="empName" type="text" placeholder="Your name (e.g. Ravi)" autocomplete="name">
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('scan')">Scan</button>
+  <button class="tab" onclick="switchTab('list')">List <span id="badgeCount"></span></button>
+  <button class="tab" onclick="switchTab('export')">Export</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- SCAN TAB -->
+<div id="page-scan" class="page active">
+  <div class="card">
+    <div class="scan-status">
+      <div id="dot" class="dot off"></div>
+      <span id="scanLabel" class="scan-label">Tap below to start scanning</span>
+    </div>
+    <div id="reader"></div>
+    <div class="input-label">Remark for next scan (optional)</div>
+    <input id="remarkInput" class="input" type="text" placeholder="e.g. Working, Needs repair, Not found">
+    <div class="btn-row">
+      <button id="scanBtn" class="btn btn-primary" onclick="toggleScanner()">Start Scanner</button>
+    </div>
+    <div id="lastScan"></div>
+  </div>
+
+  <div class="card">
+    <div class="counter-box">
+      <div class="counter-num" id="count">0</div>
+      <div class="counter-label">Assets Verified</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIST TAB -->
+<div id="page-list" class="page">
+  <div class="card" style="padding:8px;">
+    <div id="tableArea">
+      <div class="empty">
+        <div class="icon">📷</div>
+        <p>No assets scanned yet.<br>Go to Scan tab to start.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT TAB -->
+<div id="page-export" class="page">
+  <div class="card">
+    <div class="card-title">Summary</div>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="num" id="summaryCount">0</div>
+        <div class="label">Assets Scanned</div>
+      </div>
+      <div class="summary-card">
+        <div class="num" id="summaryLocations">0</div>
+        <div class="label">Locations</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Verified By</div>
+    <p style="font-size:0.9rem; font-weight:600;" id="exportEmpName">—</p>
+    <p style="font-size:0.78rem; color:var(--text2);" id="exportTime"></p>
+  </div>
+
+  <div class="card">
+    <button class="btn btn-export" id="exportBtn" onclick="exportXLSX()" disabled>
+      📥 Export to Excel (.xlsx)
+    </button>
+    <div class="btn-row">
+      <button class="btn btn-outline btn-sm" onclick="clearAll()" style="flex:1;">Clear All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let scanner = null;
+let scanning = false;
+let entries = [];
+let cooldown = false;
+
+// Restore from sessionStorage
+try {
+  const saved = sessionStorage.getItem('fa_entries');
+  if (saved) { entries = JSON.parse(saved); updateAll(); }
+  const name = sessionStorage.getItem('fa_empname');
+  if (name) document.getElementById('empName').value = name;
+} catch(e) {}
+
+document.getElementById('empName').addEventListener('input', function() {
+  try { sessionStorage.setItem('fa_empname', this.value); } catch(e) {}
+});
+
+function saveEntries() {
+  try { sessionStorage.setItem('fa_entries', JSON.stringify(entries)); } catch(e) {}
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', t === document.querySelectorAll('.tab')[['scan','list','export'].indexOf(tab)]);
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+  if (tab === 'export') updateExportPage();
+}
+
+function toggleScanner() { scanning ? stopScanner() : startScanner(); }
+
+function startScanner() {
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true; btn.textContent = 'Starting...';
+
+  scanner = new Html5Qrcode("reader");
+  scanner.start(
+    { facingMode: "environment" },
+    { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 },
+    onScanSuccess, () => {}
+  ).then(() => {
+    scanning = true;
+    btn.disabled = false; btn.textContent = 'Stop Scanner';
+    btn.className = 'btn btn-stop';
+    document.getElementById('dot').className = 'dot on';
+    document.getElementById('scanLabel').textContent = 'Scanning — point at QR code';
+  }).catch(() => {
+    btn.disabled = false; btn.textContent = 'Start Scanner';
+    showToast('Camera access denied', 'error');
+  });
+}
+
+function stopScanner() {
+  if (!scanner) return;
+  scanner.stop().then(() => {
+    scanner.clear(); scanning = false;
+    const btn = document.getElementById('scanBtn');
+    btn.textContent = 'Start Scanner'; btn.className = 'btn btn-primary';
+    document.getElementById('dot').className = 'dot off';
+    document.getElementById('scanLabel').textContent = 'Scanner paused';
+  });
+}
+
+function onScanSuccess(text) {
+  if (cooldown) return;
+  cooldown = true;
+  setTimeout(() => cooldown = false, 2500);
+
+  const parsed = parseQR(text);
+  if (!parsed) { showToast('Unrecognized QR format', 'error'); return; }
+
+  if (entries.some(e => e.assetId === parsed.assetId)) {
+    showToast('Already scanned!', 'duplicate');
+    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    return;
+  }
+
+  parsed.remark = document.getElementById('remarkInput').value.trim();
+  parsed.verifiedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  parsed.verifiedBy = document.getElementById('empName').value.trim() || '';
+  entries.push(parsed);
+
+  document.getElementById('remarkInput').value = '';
+  saveEntries();
+  updateAll();
+  showToast('✓ ' + (parsed.equipment || parsed.assetId), 'success');
+  if (navigator.vibrate) navigator.vibrate(150);
+}
+
+function parseQR(text) {
+  const parts = text.split('|').map(s => s.trim());
+  if (parts.length >= 5) {
+    return {
+      internalId: parts[0] || '', category: parts[1] || '',
+      assetId: parts[2] || '', equipment: parts[3] || '',
+      location: parts[4] || '', systemTag: parts[5] || '',
+      origDate: parts[8] || '', raw: text
+    };
+  }
+  return { internalId:'', category:'', assetId: text, equipment:'',
+    location:'', systemTag:'', origDate:'', raw: text };
+}
+
+function updateAll() {
+  const n = entries.length;
+  document.getElementById('count').textContent = n;
+  document.getElementById('badgeCount').textContent = n > 0 ? `(${n})` : '';
+  document.getElementById('exportBtn').disabled = n === 0;
+  document.getElementById('summaryCount').textContent = n;
+
+  if (n > 0) {
+    const last = entries[n - 1];
+    document.getElementById('lastScan').innerHTML =
+      `<div class="last-scan"><span class="icon">✅</span> ${last.equipment || last.assetId}</div>`;
+  } else {
+    document.getElementById('lastScan').innerHTML = '';
+  }
+
+  // List tab
+  const area = document.getElementById('tableArea');
+  if (n === 0) {
+    area.innerHTML = '<div class="empty"><div class="icon">📷</div><p>No assets scanned yet.</p></div>';
+  } else {
+    area.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Asset ID</th><th>Equipment</th><th>Location</th><th>Remark</th><th>Time</th><th></th></tr></thead>
+      <tbody>${entries.map((e, i) =>
+        `<tr><td>${i+1}</td><td style="font-size:0.68rem">${e.assetId}</td><td>${e.equipment}</td>
+         <td>${e.location}</td><td>${e.remark||'—'}</td>
+         <td style="font-size:0.68rem">${e.verifiedAt}</td>
+         <td><button class="del-btn" onclick="removeEntry(${i})">✕</button></td></tr>`
+      ).reverse().join('')}</tbody></table></div>`;
+  }
+}
+
+function updateExportPage() {
+  const name = document.getElementById('empName').value.trim();
+  document.getElementById('exportEmpName').textContent = name || '(name not entered)';
+  document.getElementById('exportTime').textContent = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const locs = new Set(entries.map(e => e.location).filter(Boolean));
+  document.getElementById('summaryLocations').textContent = locs.size;
+  document.getElementById('summaryCount').textContent = entries.length;
+}
+
+function removeEntry(i) { entries.splice(i, 1); saveEntries(); updateAll(); }
+
+function clearAll() {
+  if (!entries.length) return;
+  if (confirm('Clear all ' + entries.length + ' entries?')) {
+    entries = []; saveEntries(); updateAll();
+  }
+}
+
+function exportXLSX() {
+  if (!entries.length) return;
+  const empName = document.getElementById('empName').value.trim() || 'Unknown';
+  const rows = entries.map((e, i) => ({
+    'S.No': i + 1,
+    'Internal ID': e.internalId,
+    'Category': e.category,
+    'Asset ID': e.assetId,
+    'Equipment Name': e.equipment,
+    'Location / Ref': e.location,
+    'System Tag': e.systemTag,
+    'Asset Date': e.origDate,
+    'Condition / Remark': e.remark || '',
+    'Verified By': e.verifiedBy || empName,
+    'Verified At': e.verifiedAt,
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:5},{wch:10},{wch:8},{wch:28},{wch:30},{wch:18},{wch:14},{wch:14},{wch:20},{wch:16},{wch:20}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'FA Verification');
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `FA_Verification_${empName.replace(/\s+/g,'_')}_${today}.xlsx`);
+  showToast('Excel downloaded!', 'success');
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + type;
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// Register Service Worker for PWA / Add to Home Screen
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
