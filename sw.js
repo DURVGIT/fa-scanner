@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fa-scanner-v2';
+const CACHE_NAME = 'fa-scanner-v3';
 const ASSETS = [
   './',
   './index.html',

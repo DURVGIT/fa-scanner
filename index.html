@@ -16,7 +16,7 @@
     --bg: #f4f6f8; --card: #ffffff; --accent: #2563eb; --accent2: #1e40af;
     --text: #1e293b; --text2: #64748b; --border: #e2e8f0;
     --green: #16a34a; --green-bg: #dcfce7; --red: #dc2626; --red-bg: #fee2e2;
-    --orange: #d97706; --orange-bg: #fef3c7;
+    --orange: #d97706; --orange-bg: #fef3c7; --purple: #7c3aed;
     --radius: 14px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -27,6 +27,31 @@
     padding-bottom: env(safe-area-inset-bottom, 16px);
   }
 
+  /* ─── PIN Lock Screen ─── */
+  .lock-screen {
+    position: fixed; inset: 0; z-index: 9999; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; padding: 32px;
+  }
+  .lock-screen.hidden { display: none; }
+  .lock-icon { font-size: 3rem; margin-bottom: 16px; }
+  .lock-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
+  .lock-sub { font-size: 0.82rem; opacity: 0.8; margin-bottom: 24px; text-align: center; }
+  .pin-dots { display: flex; gap: 12px; margin-bottom: 24px; }
+  .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); transition: all 0.2s; }
+  .pin-dot.filled { background: #fff; border-color: #fff; }
+  .pin-dot.error { border-color: #fca5a5; background: #fca5a5; }
+  .pin-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; }
+  .pin-key {
+    width: 72px; height: 56px; border: none; border-radius: 12px;
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 1.3rem; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; backdrop-filter: blur(4px);
+  }
+  .pin-key:active { background: rgba(255,255,255,0.3); transform: scale(0.95); }
+  .pin-key.fn { font-size: 0.8rem; }
+  .lock-error { color: #fca5a5; font-size: 0.82rem; height: 20px; margin-bottom: 8px; }
+  .lock-setup-hint { font-size: 0.72rem; opacity: 0.6; margin-top: 20px; text-align: center; }
+
   .header {
     background: linear-gradient(135deg, var(--accent), var(--accent2));
     color: #fff; padding: 20px 16px 16px;
@@ -35,6 +60,18 @@
   .header h1 { font-size: 1.2rem; font-weight: 700; }
   .header p { font-size: 0.78rem; opacity: 0.85; margin-top: 2px; }
   .header .firm { font-size: 0.7rem; opacity: 0.65; margin-top: 4px; }
+
+  /* ─── Offline indicator bar ─── */
+  .offline-bar {
+    background: var(--orange-bg); color: var(--orange); font-size: 0.75rem; font-weight: 600;
+    text-align: center; padding: 6px; display: none;
+  }
+  .offline-bar.show { display: block; }
+  .photo-queue-bar {
+    background: #ede9fe; color: var(--purple); font-size: 0.75rem; font-weight: 600;
+    text-align: center; padding: 6px; display: none;
+  }
+  .photo-queue-bar.show { display: block; }
 
   .tabs {
     display: flex; background: var(--card); border-bottom: 1px solid var(--border);
@@ -80,8 +117,9 @@
   .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text2); }
   .btn-sm { padding: 10px 14px; font-size: 0.82rem; width: auto; }
   .btn-row { display: flex; gap: 8px; margin-top: 12px; }
-  .btn-photo { background: #7c3aed; color: #fff; }
+  .btn-photo { background: var(--purple); color: #fff; }
   .btn-photo:active { background: #6d28d9; transform: scale(0.98); }
+  .btn-danger { background: var(--red); color: #fff; }
 
   .input {
     width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px;
@@ -114,7 +152,7 @@
   .toast {
     position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
     padding: 12px 24px; border-radius: 12px; font-size: 0.88rem; font-weight: 700;
-    z-index: 999; transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 9998; transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
     box-shadow: 0 4px 20px rgba(0,0,0,0.15);
   }
   .toast.show { transform: translateX(-50%) translateY(0); }
@@ -151,18 +189,31 @@
     font-size: 0.8rem; font-family: monospace; word-break: break-all; }
   .settings-input:focus { border-color: var(--accent); outline: none; }
 
-  /* Photo capture styles */
+  /* ─── Photo capture modal (overlay) ─── */
   #photoInput { display: none; }
-  .photo-prompt {
-    background: linear-gradient(135deg, #7c3aed20, #7c3aed10); border: 1.5px dashed #7c3aed;
-    border-radius: 10px; padding: 12px; margin-top: 10px; text-align: center;
-    display: none; animation: fadeIn 0.3s;
-  }
-  .photo-prompt.show { display: block; }
-  .photo-prompt .label { font-size: 0.78rem; color: #7c3aed; font-weight: 600; margin-bottom: 8px; }
-  .photo-prompt .asset-name { font-size: 0.72rem; color: var(--text2); margin-bottom: 8px; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  canvas#photoCanvas { display: none; }
 
+  .photo-modal {
+    position: fixed; inset: 0; z-index: 900;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .photo-modal.show { display: flex; }
+  .photo-modal-box {
+    background: var(--card); border-radius: 20px; padding: 28px 24px;
+    width: 100%; max-width: 340px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: modalIn 0.3s ease-out;
+  }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: none; } }
+  .photo-modal-icon { font-size: 3rem; margin-bottom: 8px; }
+  .photo-modal-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+  .photo-modal-asset { font-size: 0.82rem; color: var(--text2); margin-bottom: 20px; }
+  .photo-modal .btn { margin-bottom: 8px; }
+  .photo-modal .btn:last-child { margin-bottom: 0; }
+
+  /* ─── Photo lightbox ─── */
   .thumb {
     width: 36px; height: 36px; border-radius: 6px; object-fit: cover; cursor: pointer;
     border: 1.5px solid var(--border); transition: transform 0.15s;
@@ -170,40 +221,70 @@
   .thumb:active { transform: scale(1.15); }
   .no-photo { width: 36px; height: 36px; border-radius: 6px; background: var(--bg);
     display: flex; align-items: center; justify-content: center;
-    font-size: 0.7rem; color: #cbd5e1; border: 1.5px dashed var(--border); }
-  .photo-badge { font-size: 0.6rem; color: #7c3aed; font-weight: 700; }
+    font-size: 0.7rem; color: #cbd5e1; border: 1.5px dashed var(--border); cursor: pointer; }
+  .photo-synced { font-size: 0.55rem; color: var(--green); display: block; text-align: center; margin-top: 2px; }
+  .photo-local { font-size: 0.55rem; color: var(--orange); display: block; text-align: center; margin-top: 2px; }
 
-  /* Photo modal / lightbox */
-  .modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+  .lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92);
     z-index: 1000; align-items: center; justify-content: center; padding: 16px;
+    flex-direction: column;
   }
-  .modal-overlay.show { display: flex; }
-  .modal-img {
-    max-width: 100%; max-height: 80vh; border-radius: 10px;
+  .lightbox.show { display: flex; }
+  .lightbox-img {
+    max-width: 100%; max-height: 65vh; border-radius: 10px;
     box-shadow: 0 8px 40px rgba(0,0,0,0.5);
   }
-  .modal-close {
+  .lightbox-close {
     position: fixed; top: 16px; right: 16px; width: 40px; height: 40px;
     border-radius: 50%; background: rgba(255,255,255,0.2); border: none;
     color: #fff; font-size: 1.3rem; cursor: pointer; z-index: 1001;
-    display: flex; align-items: center; justify-content: center;
   }
-  .modal-info {
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-    background: rgba(255,255,255,0.15); backdrop-filter: blur(10px);
-    padding: 10px 20px; border-radius: 10px; color: #fff; font-size: 0.8rem;
-    text-align: center; max-width: 90%;
-  }
+  .lightbox-info { color: #fff; font-size: 0.82rem; margin-top: 12px; text-align: center; }
+  .lightbox-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .lightbox-actions .btn { width: auto; padding: 10px 20px; font-size: 0.82rem; }
 </style>
 </head>
 <body>
 
+<!-- PIN LOCK SCREEN -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-icon">🔒</div>
+  <div class="lock-title" id="lockTitle">Enter PIN</div>
+  <div class="lock-sub" id="lockSub">Enter your 4-digit PIN to access the app</div>
+  <div class="lock-error" id="lockError"></div>
+  <div class="pin-dots" id="pinDots">
+    <div class="pin-dot"></div><div class="pin-dot"></div>
+    <div class="pin-dot"></div><div class="pin-dot"></div>
+  </div>
+  <div class="pin-pad">
+    <button class="pin-key" onclick="pinKey('1')">1</button>
+    <button class="pin-key" onclick="pinKey('2')">2</button>
+    <button class="pin-key" onclick="pinKey('3')">3</button>
+    <button class="pin-key" onclick="pinKey('4')">4</button>
+    <button class="pin-key" onclick="pinKey('5')">5</button>
+    <button class="pin-key" onclick="pinKey('6')">6</button>
+    <button class="pin-key" onclick="pinKey('7')">7</button>
+    <button class="pin-key" onclick="pinKey('8')">8</button>
+    <button class="pin-key" onclick="pinKey('9')">9</button>
+    <button class="pin-key fn" onclick="pinKey('clear')">Clear</button>
+    <button class="pin-key" onclick="pinKey('0')">0</button>
+    <button class="pin-key fn" onclick="pinKey('back')">&#9003;</button>
+  </div>
+  <div class="lock-setup-hint" id="lockHint"></div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp">
+
 <div class="header">
   <h1>FA Verification Scanner</h1>
-  <p>Scan QR codes on assets &middot; Capture photos &middot; Export</p>
+  <p>Scan QR &middot; Capture photos &middot; Sync to Sheet</p>
   <div class="firm">Durv and Associates LLP</div>
 </div>
+
+<div class="offline-bar" id="offlineBar">&#9888; You are offline — data saved locally</div>
+<div class="photo-queue-bar" id="photoQueueBar"></div>
 
 <div class="employee-bar">
   <input id="empName" type="text" placeholder="Your name (e.g. Ravi)" autocomplete="name">
@@ -218,15 +299,31 @@
 
 <div id="toast" class="toast"></div>
 
-<!-- Hidden file input for camera capture -->
+<!-- Hidden file input for camera -->
 <input type="file" id="photoInput" accept="image/*" capture="environment">
-<canvas id="photoCanvas" style="display:none;"></canvas>
+<canvas id="photoCanvas"></canvas>
 
-<!-- Photo lightbox modal -->
-<div class="modal-overlay" id="photoModal" onclick="closeModal()">
-  <button class="modal-close" onclick="closeModal()">&times;</button>
-  <img class="modal-img" id="modalImg" alt="Asset photo">
-  <div class="modal-info" id="modalInfo"></div>
+<!-- PHOTO CAPTURE MODAL -->
+<div class="photo-modal" id="photoModal">
+  <div class="photo-modal-box">
+    <div class="photo-modal-icon">&#128247;</div>
+    <div class="photo-modal-title">Capture Asset Photo</div>
+    <div class="photo-modal-asset" id="photoModalAsset"></div>
+    <button class="btn btn-photo" onclick="capturePhoto()">&#128247; Take Photo</button>
+    <button class="btn btn-outline" onclick="skipPhoto()">Skip — no photo needed</button>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" onclick="closeLightbox()">&#10005;</button>
+  <img class="lightbox-img" id="lightboxImg" alt="Asset photo">
+  <div class="lightbox-info" id="lightboxInfo"></div>
+  <div class="lightbox-actions">
+    <button class="btn btn-photo btn-sm" onclick="retakePhoto()">&#128247; Retake</button>
+    <button class="btn btn-danger btn-sm" onclick="deleteLightboxPhoto()">&#128465; Delete</button>
+    <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="closeLightbox()">Close</button>
+  </div>
 </div>
 
 <!-- SCAN TAB -->
@@ -243,18 +340,7 @@
       <button id="scanBtn" class="btn btn-primary" onclick="toggleScanner()">Start Scanner</button>
     </div>
     <div id="lastScan"></div>
-
-    <!-- Photo prompt appears after a successful scan -->
-    <div class="photo-prompt" id="photoPrompt">
-      <div class="label">📸 Capture asset photo</div>
-      <div class="asset-name" id="photoAssetName"></div>
-      <div class="btn-row" style="margin-top:0;">
-        <button class="btn btn-photo btn-sm" onclick="capturePhoto()" style="flex:1;">Take Photo</button>
-        <button class="btn btn-outline btn-sm" onclick="skipPhoto()" style="flex:1;">Skip</button>
-      </div>
-    </div>
   </div>
-
   <div class="card">
     <div class="counter-box">
       <div class="counter-num" id="count">0</div>
@@ -267,10 +353,7 @@
 <div id="page-list" class="page">
   <div class="card" style="padding:8px;">
     <div id="tableArea">
-      <div class="empty">
-        <div class="icon">📷</div>
-        <p>No assets scanned yet.<br>Go to Scan tab to start.</p>
-      </div>
+      <div class="empty"><div class="icon">&#128247;</div><p>No assets scanned yet.<br>Go to Scan tab to start.</p></div>
     </div>
   </div>
 </div>
@@ -280,40 +363,25 @@
   <div class="card">
     <div class="card-title">Summary</div>
     <div class="summary-grid">
-      <div class="summary-card">
-        <div class="num" id="summaryCount">0</div>
-        <div class="label">Assets Scanned</div>
-      </div>
-      <div class="summary-card">
-        <div class="num" id="summaryLocations">0</div>
-        <div class="label">Locations</div>
-      </div>
-      <div class="summary-card">
-        <div class="num" id="summaryPhotos">0</div>
-        <div class="label">Photos</div>
-      </div>
-      <div class="summary-card">
-        <div class="num" id="summaryNoPhoto">0</div>
-        <div class="label">No Photo</div>
-      </div>
+      <div class="summary-card"><div class="num" id="summaryCount">0</div><div class="label">Assets Scanned</div></div>
+      <div class="summary-card"><div class="num" id="summaryLocations">0</div><div class="label">Locations</div></div>
+      <div class="summary-card"><div class="num" id="summaryPhotos">0</div><div class="label">Photos</div></div>
+      <div class="summary-card"><div class="num" id="summaryNoPhoto">0</div><div class="label">No Photo</div></div>
     </div>
   </div>
-
   <div class="card">
     <div class="card-title">Verified By</div>
     <p style="font-size:0.9rem; font-weight:600;" id="exportEmpName">—</p>
     <p style="font-size:0.78rem; color:var(--text2);" id="exportTime"></p>
   </div>
-
   <div class="card">
-    <button class="btn btn-export" id="exportBtn" onclick="exportXLSX()" disabled>
-      📥 Export to Excel (.xlsx)
-    </button>
+    <button class="btn btn-export" id="exportBtn" onclick="exportXLSX()" disabled>Export to Excel</button>
     <div class="btn-row">
-      <button class="btn btn-photo btn-sm" id="exportPhotosBtn" onclick="exportPhotoReport()" disabled style="flex:1;">
-        📸 Photo Report
-      </button>
-      <button class="btn btn-outline btn-sm" onclick="clearAll()" style="flex:1;">Clear All</button>
+      <button class="btn btn-photo btn-sm" id="exportPhotosBtn" onclick="exportPhotoReport()" disabled style="flex:1;">Photo Report</button>
+      <button class="btn btn-outline btn-sm" onclick="uploadPendingPhotos()" style="flex:1;">&#9729; Sync Photos</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline btn-sm" onclick="clearAll()" style="flex:1; color:var(--red);">Clear All Data</button>
     </div>
   </div>
 </div>
@@ -321,8 +389,8 @@
 <!-- SETTINGS TAB -->
 <div id="page-settings" class="page">
   <div class="card">
-    <div class="card-title">Google Sheets sync</div>
-    <p style="font-size:0.82rem; color:var(--text2); margin-bottom:10px;">Paste your Google Apps Script Web App URL below. Every scan will auto-sync to your Google Sheet.</p>
+    <div class="card-title">Google Sheets Sync</div>
+    <p style="font-size:0.82rem; color:var(--text2); margin-bottom:10px;">Paste your Apps Script Web App URL. Scans auto-sync. Photos upload to Google Drive.</p>
     <input id="sheetUrl" class="settings-input" type="url" placeholder="https://script.google.com/macros/s/.../exec">
     <div class="btn-row">
       <button class="btn btn-primary btn-sm" onclick="saveSheetUrl()" style="flex:1;">Save URL</button>
@@ -331,142 +399,273 @@
     <div class="sync-status" id="syncStatus"><span class="sync-dot off"></span> Not configured</div>
   </div>
   <div class="card">
-    <div class="card-title">How to set up</div>
-    <p style="font-size:0.82rem; color:var(--text2); line-height:1.5;">1. Create a Google Sheet<br>2. Add headers: Timestamp, Verified By, Internal ID, Category, Asset ID, Equipment, Location, System Tag, Asset Date, Remark, Raw Data<br>3. Extensions → Apps Script → paste the script<br>4. Deploy → New deployment → Web app → Anyone<br>5. Copy the URL and paste it above</p>
+    <div class="card-title">API Security Token</div>
+    <p style="font-size:0.82rem; color:var(--text2); margin-bottom:10px;">Set a secret token. Must match the token in your Apps Script. Prevents unauthorized submissions.</p>
+    <input id="apiToken" class="settings-input" type="text" placeholder="e.g. durv-fa-2024-secret">
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="saveApiToken()">Save Token</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">App PIN Lock</div>
+    <p style="font-size:0.82rem; color:var(--text2); margin-bottom:10px;">Set or change the 4-digit PIN that protects this app on this device.</p>
+    <div class="btn-row">
+      <button class="btn btn-outline btn-sm" onclick="changePIN()" style="flex:1;" id="pinSettingsBtn">Set PIN</button>
+      <button class="btn btn-outline btn-sm" onclick="removePIN()" style="flex:1; color:var(--red);" id="removePinBtn" disabled>Remove PIN</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Setup Guide</div>
+    <p style="font-size:0.82rem; color:var(--text2); line-height:1.5;">1. Create a Google Sheet with headers<br>2. Extensions &rarr; Apps Script &rarr; paste the script<br>3. Deploy &rarr; New deployment &rarr; Web app &rarr; Anyone<br>4. Copy the URL and paste above<br>5. Set the same API token in both places<br>6. Set a PIN to protect the app</p>
   </div>
 </div>
 
-<script>
-let scanner = null;
-let scanning = false;
-let entries = [];
-let cooldown = false;
-let lastScannedAssetId = null; // track which asset needs a photo
+</div>
 
-// ─── IndexedDB for photos ───
-const DB_NAME = 'fa_photos';
-const DB_STORE = 'photos';
-let photoDB = null;
+<script>
+/* ═══ PIN LOCK ═══ */
+var PIN_KEY = 'fa_app_pin';
+var pinBuffer = '';
+var pinMode = 'unlock';
+var pinSetupValue = '';
+
+function initLock() {
+  var savedPin = localStorage.getItem(PIN_KEY);
+  var lock = document.getElementById('lockScreen');
+  if (!savedPin) { lock.classList.add('hidden'); updatePinSettingsUI(); return; }
+  lock.classList.remove('hidden');
+  pinMode = 'unlock';
+  document.getElementById('lockTitle').textContent = 'Enter PIN';
+  document.getElementById('lockSub').textContent = 'Enter your 4-digit PIN to access the app';
+  document.getElementById('lockHint').textContent = '';
+  pinBuffer = '';
+  updatePinDots();
+}
+
+function pinKey(k) {
+  document.getElementById('lockError').textContent = '';
+  if (k === 'clear') { pinBuffer = ''; updatePinDots(); return; }
+  if (k === 'back') { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); return; }
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += k;
+  updatePinDots();
+  if (pinBuffer.length === 4) setTimeout(handlePinComplete, 200);
+}
+
+function handlePinComplete() {
+  var errEl = document.getElementById('lockError');
+  var savedPin = localStorage.getItem(PIN_KEY);
+  if (pinMode === 'unlock') {
+    if (pinBuffer === savedPin) {
+      document.getElementById('lockScreen').classList.add('hidden');
+      if (navigator.vibrate) navigator.vibrate(100);
+    } else { errEl.textContent = 'Wrong PIN'; showPinError(); pinBuffer = ''; updatePinDots(); }
+  } else if (pinMode === 'setup') {
+    pinSetupValue = pinBuffer; pinMode = 'confirm-setup';
+    document.getElementById('lockTitle').textContent = 'Confirm PIN';
+    document.getElementById('lockSub').textContent = 'Enter the same PIN again';
+    pinBuffer = ''; updatePinDots();
+  } else if (pinMode === 'confirm-setup') {
+    if (pinBuffer === pinSetupValue) {
+      localStorage.setItem(PIN_KEY, pinBuffer);
+      document.getElementById('lockScreen').classList.add('hidden');
+      showToast('PIN set', 'success'); updatePinSettingsUI();
+    } else {
+      errEl.textContent = 'PINs don\'t match'; showPinError();
+      pinMode = 'setup';
+      document.getElementById('lockTitle').textContent = 'Set New PIN';
+      document.getElementById('lockSub').textContent = 'Choose a 4-digit PIN';
+      pinBuffer = ''; updatePinDots();
+    }
+  }
+}
+
+function showPinError() {
+  document.querySelectorAll('.pin-dot').forEach(function(d) { d.classList.add('error'); });
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+  setTimeout(function() { document.querySelectorAll('.pin-dot').forEach(function(d) { d.classList.remove('error'); }); }, 600);
+}
+
+function updatePinDots() {
+  document.querySelectorAll('.pin-dot').forEach(function(d, i) { d.classList.toggle('filled', i < pinBuffer.length); });
+}
+
+function changePIN() {
+  pinMode = 'setup'; pinSetupValue = ''; pinBuffer = '';
+  var lock = document.getElementById('lockScreen');
+  lock.classList.remove('hidden');
+  document.getElementById('lockTitle').textContent = 'Set New PIN';
+  document.getElementById('lockSub').textContent = 'Choose a 4-digit PIN for this device';
+  document.getElementById('lockHint').textContent = 'You will need to confirm it next';
+  document.getElementById('lockError').textContent = '';
+  updatePinDots();
+}
+
+function removePIN() {
+  if (confirm('Remove PIN lock? Anyone can access the app.')) {
+    localStorage.removeItem(PIN_KEY); showToast('PIN removed', 'success'); updatePinSettingsUI();
+  }
+}
+
+function updatePinSettingsUI() {
+  var has = !!localStorage.getItem(PIN_KEY);
+  document.getElementById('pinSettingsBtn').textContent = has ? 'Change PIN' : 'Set PIN';
+  document.getElementById('removePinBtn').disabled = !has;
+}
+
+/* ═══ INDEXEDDB ═══ */
+var DB_NAME = 'fa_photos', DB_VER = 2, photoDB = null;
 
 function openPhotoDB() {
-  return new Promise((resolve, reject) => {
+  return new Promise(function(resolve, reject) {
     if (photoDB) { resolve(photoDB); return; }
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(DB_STORE)) {
-        db.createObjectStore(DB_STORE, { keyPath: 'assetId' });
+    var req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = function(e) {
+      var db = e.target.result;
+      if (!db.objectStoreNames.contains('photos')) {
+        db.createObjectStore('photos', { keyPath: 'assetId' });
       }
     };
-    req.onsuccess = (e) => { photoDB = e.target.result; resolve(photoDB); };
-    req.onerror = () => reject(req.error);
+    req.onsuccess = function(e) { photoDB = e.target.result; resolve(photoDB); };
+    req.onerror = function() { reject(req.error); };
   });
 }
 
-async function savePhoto(assetId, dataUrl) {
-  const db = await openPhotoDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put({ assetId, dataUrl, ts: Date.now() });
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+function savePhoto(assetId, dataUrl) {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').put({ assetId: assetId, dataUrl: dataUrl, synced: 0, driveUrl: '', ts: Date.now() });
+      tx.oncomplete = resolve; tx.onerror = function() { reject(tx.error); };
+    });
   });
 }
 
-async function getPhoto(assetId) {
-  const db = await openPhotoDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readonly');
-    const req = tx.objectStore(DB_STORE).get(assetId);
-    req.onsuccess = () => resolve(req.result ? req.result.dataUrl : null);
-    req.onerror = () => resolve(null);
+function getPhoto(assetId) {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve) {
+      var tx = db.transaction('photos', 'readonly');
+      var req = tx.objectStore('photos').get(assetId);
+      req.onsuccess = function() { resolve(req.result || null); };
+      req.onerror = function() { resolve(null); };
+    });
   });
 }
 
-async function getAllPhotos() {
-  const db = await openPhotoDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readonly');
-    const req = tx.objectStore(DB_STORE).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => resolve([]);
+function getAllPhotos() {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve) {
+      var tx = db.transaction('photos', 'readonly');
+      var req = tx.objectStore('photos').getAll();
+      req.onsuccess = function() { resolve(req.result || []); };
+      req.onerror = function() { resolve([]); };
+    });
   });
 }
 
-async function deletePhoto(assetId) {
-  const db = await openPhotoDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).delete(assetId);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
+function deletePhoto(assetId) {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve) {
+      var tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').delete(assetId);
+      tx.oncomplete = resolve; tx.onerror = resolve;
+    });
   });
 }
 
-async function clearAllPhotos() {
-  const db = await openPhotoDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
+function clearAllPhotos() {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve) {
+      var tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').clear();
+      tx.oncomplete = resolve; tx.onerror = resolve;
+    });
   });
 }
 
-async function getPhotoCount() {
-  const db = await openPhotoDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(DB_STORE, 'readonly');
-    const req = tx.objectStore(DB_STORE).count();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(0);
+function getPhotoCount() {
+  return openPhotoDB().then(function(db) {
+    return new Promise(function(resolve) {
+      var tx = db.transaction('photos', 'readonly');
+      var req = tx.objectStore('photos').count();
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { resolve(0); };
+    });
   });
 }
 
-// ─── Photo capture ───
-function capturePhoto() {
-  document.getElementById('photoInput').click();
+function getUnsyncedCount() {
+  return getAllPhotos().then(function(photos) {
+    return photos.filter(function(p) { return !p.synced; }).length;
+  });
 }
+
+function markPhotoSynced(assetId, driveUrl) {
+  return getPhoto(assetId).then(function(photo) {
+    if (!photo) return;
+    photo.synced = 1; photo.driveUrl = driveUrl || '';
+    return openPhotoDB().then(function(db) {
+      return new Promise(function(resolve) {
+        var tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put(photo);
+        tx.oncomplete = resolve; tx.onerror = resolve;
+      });
+    });
+  });
+}
+
+/* ═══ PHOTO CAPTURE ═══ */
+var lastScannedAssetId = null, lightboxAssetId = null;
+
+function showPhotoModal(assetId, equipName) {
+  lastScannedAssetId = assetId;
+  document.getElementById('photoModalAsset').textContent = equipName || assetId;
+  document.getElementById('photoModal').classList.add('show');
+}
+
+function capturePhoto() { document.getElementById('photoInput').click(); }
 
 function skipPhoto() {
   lastScannedAssetId = null;
-  document.getElementById('photoPrompt').classList.remove('show');
+  document.getElementById('photoModal').classList.remove('show');
 }
 
-document.getElementById('photoInput').addEventListener('change', async function(e) {
-  const file = e.target.files[0];
+function capturePhotoFor(assetId) {
+  lastScannedAssetId = assetId;
+  document.getElementById('photoInput').click();
+}
+
+document.getElementById('photoInput').addEventListener('change', function(e) {
+  var file = e.target.files[0];
   if (!file || !lastScannedAssetId) return;
-
-  try {
-    const dataUrl = await resizeImage(file, 1024);
-    await savePhoto(lastScannedAssetId, dataUrl);
-    showToast('📸 Photo saved', 'success');
-    updateAll();
-  } catch(err) {
-    showToast('Photo save failed', 'error');
-  }
-
+  var aid = lastScannedAssetId;
+  resizeImage(file, 800).then(function(dataUrl) {
+    return savePhoto(aid, dataUrl).then(function() {
+      showToast('Photo saved', 'success');
+      uploadPhotoToDrive(aid, dataUrl);
+      updateAll(); updatePhotoQueueBar();
+    });
+  }).catch(function() { showToast('Photo save failed', 'error'); });
   lastScannedAssetId = null;
-  document.getElementById('photoPrompt').classList.remove('show');
-  this.value = ''; // reset input
+  document.getElementById('photoModal').classList.remove('show');
+  e.target.value = '';
 });
 
 function resizeImage(file, maxDim) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.getElementById('photoCanvas');
-        let w = img.width, h = img.height;
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var canvas = document.getElementById('photoCanvas');
+        var w = img.width, h = img.height;
         if (w > maxDim || h > maxDim) {
           if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
           else { w = Math.round(w * maxDim / h); h = maxDim; }
         }
         canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.7));
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.5));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -476,126 +675,182 @@ function resizeImage(file, maxDim) {
   });
 }
 
-// ─── Photo modal ───
+/* ═══ LIGHTBOX ═══ */
 function viewPhoto(assetId, equipName) {
-  getPhoto(assetId).then(dataUrl => {
-    if (!dataUrl) { showToast('No photo for this asset', 'error'); return; }
-    document.getElementById('modalImg').src = dataUrl;
-    document.getElementById('modalInfo').textContent = equipName || assetId;
-    document.getElementById('photoModal').classList.add('show');
+  getPhoto(assetId).then(function(rec) {
+    if (!rec) { showToast('No photo', 'error'); return; }
+    lightboxAssetId = assetId;
+    document.getElementById('lightboxImg').src = rec.dataUrl;
+    document.getElementById('lightboxInfo').textContent = equipName || assetId;
+    document.getElementById('lightbox').classList.add('show');
   });
 }
 
-function closeModal() {
-  document.getElementById('photoModal').classList.remove('show');
-  document.getElementById('modalImg').src = '';
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+  document.getElementById('lightboxImg').src = '';
+  lightboxAssetId = null;
 }
 
-// ─── Restore session ───
-try {
-  const saved = sessionStorage.getItem('fa_entries');
-  if (saved) { entries = JSON.parse(saved); updateAll(); }
-  const name = sessionStorage.getItem('fa_empname');
-  if (name) document.getElementById('empName').value = name;
-} catch(e) {}
-
-document.getElementById('empName').addEventListener('input', function() {
-  try { sessionStorage.setItem('fa_empname', this.value); } catch(e) {}
-});
-
-function saveEntries() {
-  try { sessionStorage.setItem('fa_entries', JSON.stringify(entries)); } catch(e) {}
+function retakePhoto() {
+  if (!lightboxAssetId) return;
+  lastScannedAssetId = lightboxAssetId;
+  closeLightbox();
+  document.getElementById('photoInput').click();
 }
 
-// ─── Google Sheets sync ───
-const SHEET_URL_KEY = 'fa_sheet_url';
-let sheetUrl = '';
+function deleteLightboxPhoto() {
+  if (!lightboxAssetId) return;
+  deletePhoto(lightboxAssetId).then(function() {
+    closeLightbox(); showToast('Photo deleted', 'success');
+    updateAll(); updatePhotoQueueBar();
+  });
+}
+
+/* ═══ SYNC ═══ */
+var SHEET_URL_KEY = 'fa_sheet_url', TOKEN_KEY = 'fa_api_token';
+var sheetUrl = '', apiToken = '';
 try { sheetUrl = localStorage.getItem(SHEET_URL_KEY) || ''; } catch(e) {}
-if (sheetUrl) updateSyncStatus('ok', 'Connected');
+try { apiToken = localStorage.getItem(TOKEN_KEY) || ''; } catch(e) {}
 
 function saveSheetUrl() {
-  const url = document.getElementById('sheetUrl').value.trim();
+  var url = document.getElementById('sheetUrl').value.trim();
   if (!url) { showToast('Enter a URL first', 'error'); return; }
   sheetUrl = url;
   try { localStorage.setItem(SHEET_URL_KEY, url); } catch(e) {}
-  updateSyncStatus('ok', 'Saved');
-  showToast('Sheet URL saved', 'success');
+  updateSyncStatus('ok', 'Saved'); showToast('Sheet URL saved', 'success');
+}
+
+function saveApiToken() {
+  var tok = document.getElementById('apiToken').value.trim();
+  if (!tok) { showToast('Enter a token', 'error'); return; }
+  apiToken = tok;
+  try { localStorage.setItem(TOKEN_KEY, tok); } catch(e) {}
+  showToast('Token saved', 'success');
 }
 
 function updateSyncStatus(type, msg) {
-  document.getElementById('syncStatus').innerHTML = `<span class="sync-dot ${type}"></span> ${msg}`;
+  document.getElementById('syncStatus').innerHTML = '<span class="sync-dot ' + type + '"></span> ' + msg;
 }
 
 function syncToSheet(entry) {
   if (!sheetUrl) return;
-  fetch(sheetUrl, {
-    method: 'POST', mode: 'no-cors',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(entry)
-  }).then(() => {
-    updateSyncStatus('ok', 'Last sync: ' + new Date().toLocaleTimeString('en-IN'));
-  }).catch(() => {
-    updateSyncStatus('err', 'Sync failed — data saved locally');
+  var payload = JSON.parse(JSON.stringify(entry));
+  payload.action = 'scan'; payload.token = apiToken;
+  fetch(sheetUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function() {
+    updateSyncStatus('ok', 'Synced: ' + new Date().toLocaleTimeString('en-IN'));
+  }).catch(function() { updateSyncStatus('err', 'Sync failed — saved locally'); });
+}
+
+function uploadPhotoToDrive(assetId, dataUrl) {
+  if (!sheetUrl) return;
+  var entry = entries.find(function(e) { return e.assetId === assetId; });
+  var payload = { action: 'photo', token: apiToken, assetId: assetId,
+    equipment: entry ? entry.equipment : assetId, imageData: dataUrl };
+  fetch(sheetUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    if (res.status === 'ok' && res.driveUrl) {
+      markPhotoSynced(assetId, res.driveUrl);
+      updatePhotoQueueBar(); updateAll();
+    }
+  }).catch(function() { /* retry later */ });
+}
+
+function uploadPendingPhotos() {
+  if (!sheetUrl) { showToast('Set Sheet URL first', 'error'); return; }
+  getAllPhotos().then(function(photos) {
+    var pending = photos.filter(function(p) { return !p.synced; });
+    if (!pending.length) { showToast('All photos synced', 'success'); return; }
+    showToast('Uploading ' + pending.length + ' photos...', 'success');
+    var chain = Promise.resolve();
+    pending.forEach(function(p) {
+      chain = chain.then(function() {
+        uploadPhotoToDrive(p.assetId, p.dataUrl);
+        return new Promise(function(r) { setTimeout(r, 500); });
+      });
+    });
+    chain.then(function() { showToast('Sync complete', 'success'); updatePhotoQueueBar(); });
   });
 }
 
 function testSync() {
   if (!sheetUrl) { showToast('Save URL first', 'error'); return; }
   updateSyncStatus('off', 'Testing...');
-  syncToSheet({ internalId:'TEST', category:'TEST', assetId:'TEST-001', equipment:'Test Entry',
-    location:'TEST', systemTag:'TEST', origDate:'', remark:'Test from FA Scanner', verifiedBy:'Test', raw:'TEST' });
-  showToast('Test row sent — check your sheet', 'success');
+  fetch(sheetUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'scan', token: apiToken, internalId:'TEST', category:'TEST',
+      assetId:'TEST-001', equipment:'Test Entry', location:'TEST', systemTag:'TEST',
+      origDate:'', remark:'Test from FA Scanner', verifiedBy:'Test', raw:'TEST' })
+  }).then(function() { updateSyncStatus('ok', 'Test sent'); showToast('Test row sent', 'success');
+  }).catch(function() { updateSyncStatus('err', 'Failed'); showToast('Sync failed', 'error'); });
 }
 
-try {
-  const savedUrl = localStorage.getItem(SHEET_URL_KEY);
-  if (savedUrl) document.addEventListener('DOMContentLoaded', () => {
-    const inp = document.getElementById('sheetUrl');
-    if (inp) inp.value = savedUrl;
-  });
-} catch(e) {}
+/* ═══ OFFLINE INDICATOR ═══ */
+function updateOnlineStatus() {
+  document.getElementById('offlineBar').classList.toggle('show', !navigator.onLine);
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
 
-// ─── Tabs ───
-function switchTab(tab) {
-  const tabNames = ['scan','list','export','settings'];
-  document.querySelectorAll('.tab').forEach((t, i) => {
-    t.classList.toggle('active', t === document.querySelectorAll('.tab')[tabNames.indexOf(tab)]);
+function updatePhotoQueueBar() {
+  getUnsyncedCount().then(function(n) {
+    var bar = document.getElementById('photoQueueBar');
+    if (n > 0 && sheetUrl) {
+      bar.textContent = n + ' photo' + (n > 1 ? 's' : '') + ' stored locally — tap Sync Photos to upload';
+      bar.classList.add('show');
+    } else { bar.classList.remove('show'); }
   });
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+}
+
+/* ═══ SESSION ═══ */
+var scanner = null, scanning = false, entries = [], cooldown = false;
+try { var s = sessionStorage.getItem('fa_entries'); if (s) entries = JSON.parse(s); } catch(e) {}
+try { var n = sessionStorage.getItem('fa_empname'); if (n) document.getElementById('empName').value = n; } catch(e) {}
+document.getElementById('empName').addEventListener('input', function() {
+  try { sessionStorage.setItem('fa_empname', this.value); } catch(e) {}
+});
+function saveEntries() { try { sessionStorage.setItem('fa_entries', JSON.stringify(entries)); } catch(e) {} }
+
+/* ═══ TABS ═══ */
+function switchTab(tab) {
+  var names = ['scan','list','export','settings'];
+  document.querySelectorAll('.tab').forEach(function(t, i) { t.classList.toggle('active', names[i] === tab); });
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
   document.getElementById('page-' + tab).classList.add('active');
   if (tab === 'export') updateExportPage();
   if (tab === 'list') updateAll();
+  if (tab === 'settings') {
+    var u = document.getElementById('sheetUrl'); if (u && sheetUrl && !u.value) u.value = sheetUrl;
+    var t = document.getElementById('apiToken'); if (t && apiToken && !t.value) t.value = apiToken;
+    updatePinSettingsUI();
+  }
 }
 
-// ─── Scanner ───
+/* ═══ SCANNER ═══ */
 function toggleScanner() { scanning ? stopScanner() : startScanner(); }
 
 function startScanner() {
-  const btn = document.getElementById('scanBtn');
+  var btn = document.getElementById('scanBtn');
   btn.disabled = true; btn.textContent = 'Starting...';
-
   scanner = new Html5Qrcode("reader");
-  scanner.start(
-    { facingMode: "environment" },
+  scanner.start({ facingMode: "environment" },
     { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 },
-    onScanSuccess, () => {}
-  ).then(() => {
-    scanning = true;
-    btn.disabled = false; btn.textContent = 'Stop Scanner';
+    onScanSuccess, function() {}
+  ).then(function() {
+    scanning = true; btn.disabled = false; btn.textContent = 'Stop Scanner';
     btn.className = 'btn btn-stop';
     document.getElementById('dot').className = 'dot on';
     document.getElementById('scanLabel').textContent = 'Scanning — point at QR code';
-  }).catch(() => {
-    btn.disabled = false; btn.textContent = 'Start Scanner';
-    showToast('Camera access denied', 'error');
-  });
+  }).catch(function() { btn.disabled = false; btn.textContent = 'Start Scanner'; showToast('Camera denied', 'error'); });
 }
 
 function stopScanner() {
   if (!scanner) return;
-  scanner.stop().then(() => {
+  scanner.stop().then(function() {
     scanner.clear(); scanning = false;
-    const btn = document.getElementById('scanBtn');
+    var btn = document.getElementById('scanBtn');
     btn.textContent = 'Start Scanner'; btn.className = 'btn btn-primary';
     document.getElementById('dot').className = 'dot off';
     document.getElementById('scanLabel').textContent = 'Scanner paused';
@@ -604,251 +859,159 @@ function stopScanner() {
 
 function onScanSuccess(text) {
   if (cooldown) return;
-  cooldown = true;
-  setTimeout(() => cooldown = false, 2500);
-
-  const parsed = parseQR(text);
-  if (!parsed) { showToast('Unrecognized QR format', 'error'); return; }
-
-  if (entries.some(e => e.assetId === parsed.assetId)) {
+  cooldown = true; setTimeout(function() { cooldown = false; }, 2500);
+  var parsed = parseQR(text);
+  if (!parsed) { showToast('Unrecognized QR', 'error'); return; }
+  if (entries.some(function(e) { return e.assetId === parsed.assetId; })) {
     showToast('Already scanned!', 'duplicate');
-    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-    return;
+    if (navigator.vibrate) navigator.vibrate([100, 50, 100]); return;
   }
-
   parsed.remark = document.getElementById('remarkInput').value.trim();
   parsed.verifiedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
   parsed.verifiedBy = document.getElementById('empName').value.trim() || '';
   entries.push(parsed);
-
   syncToSheet(parsed);
-
   document.getElementById('remarkInput').value = '';
-  saveEntries();
-  updateAll();
-  showToast('✓ ' + (parsed.equipment || parsed.assetId), 'success');
+  saveEntries(); updateAll();
+  showToast('OK ' + (parsed.equipment || parsed.assetId), 'success');
   if (navigator.vibrate) navigator.vibrate(150);
-
-  // Show photo prompt
-  lastScannedAssetId = parsed.assetId;
-  const prompt = document.getElementById('photoPrompt');
-  document.getElementById('photoAssetName').textContent = parsed.equipment || parsed.assetId;
-  prompt.classList.add('show');
-
-  // Auto-hide after 15 seconds
-  setTimeout(() => {
-    if (lastScannedAssetId === parsed.assetId) skipPhoto();
-  }, 15000);
+  showPhotoModal(parsed.assetId, parsed.equipment || parsed.assetId);
+  var thisId = parsed.assetId;
+  setTimeout(function() { if (lastScannedAssetId === thisId) skipPhoto(); }, 20000);
 }
 
 function parseQR(text) {
-  const parts = text.split('|').map(s => s.trim());
+  var parts = text.split('|').map(function(s) { return s.trim(); });
   if (parts.length >= 5) {
-    return {
-      internalId: parts[0] || '', category: parts[1] || '',
-      assetId: parts[2] || '', equipment: parts[3] || '',
-      location: parts[4] || '', systemTag: parts[5] || '',
-      origDate: parts[8] || '', raw: text
-    };
+    return { internalId: parts[0]||'', category: parts[1]||'', assetId: parts[2]||'',
+      equipment: parts[3]||'', location: parts[4]||'', systemTag: parts[5]||'',
+      origDate: parts[8]||'', raw: text };
   }
-  return { internalId:'', category:'', assetId: text, equipment:'',
-    location:'', systemTag:'', origDate:'', raw: text };
+  return { internalId:'', category:'', assetId: text, equipment:'', location:'', systemTag:'', origDate:'', raw: text };
 }
 
-// ─── Update UI ───
-async function updateAll() {
-  const n = entries.length;
+/* ═══ UI ═══ */
+function updateAll() {
+  var n = entries.length;
   document.getElementById('count').textContent = n;
-  document.getElementById('badgeCount').textContent = n > 0 ? `(${n})` : '';
+  document.getElementById('badgeCount').textContent = n > 0 ? '(' + n + ')' : '';
   document.getElementById('exportBtn').disabled = n === 0;
   document.getElementById('summaryCount').textContent = n;
-
   if (n > 0) {
-    const last = entries[n - 1];
-    document.getElementById('lastScan').innerHTML =
-      `<div class="last-scan"><span class="icon">✅</span> ${last.equipment || last.assetId}</div>`;
-  } else {
-    document.getElementById('lastScan').innerHTML = '';
-  }
+    var last = entries[n - 1];
+    document.getElementById('lastScan').innerHTML = '<div class="last-scan"><span class="icon">&#10004;</span> ' + (last.equipment || last.assetId) + '</div>';
+  } else { document.getElementById('lastScan').innerHTML = ''; }
 
-  // List tab with photo thumbnails
-  const area = document.getElementById('tableArea');
-  if (n === 0) {
-    area.innerHTML = '<div class="empty"><div class="icon">📷</div><p>No assets scanned yet.</p></div>';
-  } else {
-    // Load photo availability for all entries
-    const photoChecks = await Promise.all(entries.map(e => getPhoto(e.assetId)));
+  var area = document.getElementById('tableArea');
+  if (n === 0) { area.innerHTML = '<div class="empty"><div class="icon">&#128247;</div><p>No assets scanned yet.</p></div>'; updatePhotoCounts(); return; }
 
-    area.innerHTML = `<div class="table-wrap"><table>
-      <thead><tr><th>📷</th><th>#</th><th>Asset ID</th><th>Equipment</th><th>Location</th><th>Remark</th><th>Time</th><th></th></tr></thead>
-      <tbody>${entries.map((e, i) => {
-        const hasPhoto = !!photoChecks[i];
-        const photoCell = hasPhoto
-          ? `<td><img class="thumb" src="${photoChecks[i]}" onclick="viewPhoto('${e.assetId.replace(/'/g,"\\'")}','${(e.equipment||e.assetId).replace(/'/g,"\\'")}')" alt="photo"></td>`
-          : `<td><div class="no-photo" onclick="capturePhotoFor('${e.assetId.replace(/'/g,"\\'")}')">+</div></td>`;
-        return `<tr>${photoCell}<td>${i+1}</td><td style="font-size:0.68rem">${e.assetId}</td><td>${e.equipment}</td>
-         <td>${e.location}</td><td>${e.remark||'—'}</td>
-         <td style="font-size:0.68rem">${e.verifiedAt}</td>
-         <td><button class="del-btn" onclick="removeEntry(${i})">✕</button></td></tr>`;
-      }).reverse().join('')}</tbody></table></div>`;
-  }
-
-  // Update photo count in export
-  const pc = await getPhotoCount();
-  document.getElementById('summaryPhotos').textContent = pc;
-  document.getElementById('summaryNoPhoto').textContent = Math.max(0, n - pc);
-  const btn = document.getElementById('exportPhotosBtn');
-  if (btn) btn.disabled = pc === 0;
+  Promise.all(entries.map(function(e) { return getPhoto(e.assetId); })).then(function(recs) {
+    var html = '<div class="table-wrap"><table><thead><tr><th>Pic</th><th>#</th><th>Asset ID</th><th>Equipment</th><th>Location</th><th>Remark</th><th>Time</th><th></th></tr></thead><tbody>';
+    entries.forEach(function(e, i) {
+      var rec = recs[i], cell;
+      if (rec) {
+        var label = rec.synced ? '<span class="photo-synced">synced</span>' : '<span class="photo-local">local</span>';
+        cell = '<td><img class="thumb" src="' + rec.dataUrl + '" onclick="viewPhoto(\'' + esc(e.assetId) + '\',\'' + esc(e.equipment||e.assetId) + '\')" alt="p">' + label + '</td>';
+      } else { cell = '<td><div class="no-photo" onclick="capturePhotoFor(\'' + esc(e.assetId) + '\')">+</div></td>'; }
+      html += '<tr>' + cell + '<td>' + (i+1) + '</td><td style="font-size:0.68rem">' + e.assetId + '</td><td>' + e.equipment + '</td><td>' + e.location + '</td><td>' + (e.remark||'—') + '</td><td style="font-size:0.68rem">' + e.verifiedAt + '</td><td><button class="del-btn" onclick="removeEntry(' + i + ')">&#10005;</button></td></tr>';
+    });
+    area.innerHTML = html + '</tbody></table></div>';
+    updatePhotoCounts();
+  });
 }
 
-// Allow adding a photo from the List tab for assets that don't have one
-function capturePhotoFor(assetId) {
-  lastScannedAssetId = assetId;
-  document.getElementById('photoInput').click();
+function updatePhotoCounts() {
+  getPhotoCount().then(function(pc) {
+    document.getElementById('summaryPhotos').textContent = pc;
+    document.getElementById('summaryNoPhoto').textContent = Math.max(0, entries.length - pc);
+    var btn = document.getElementById('exportPhotosBtn'); if (btn) btn.disabled = pc === 0;
+  });
+  updatePhotoQueueBar();
 }
+
+function esc(s) { return (s||'').replace(/'/g, "\\'"); }
 
 function updateExportPage() {
-  const name = document.getElementById('empName').value.trim();
-  document.getElementById('exportEmpName').textContent = name || '(name not entered)';
+  var name = document.getElementById('empName').value.trim();
+  document.getElementById('exportEmpName').textContent = name || '(not entered)';
   document.getElementById('exportTime').textContent = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-  const locs = new Set(entries.map(e => e.location).filter(Boolean));
+  var locs = new Set(entries.map(function(e) { return e.location; }).filter(Boolean));
   document.getElementById('summaryLocations').textContent = locs.size;
   document.getElementById('summaryCount').textContent = entries.length;
-  updateAll(); // refresh photo counts
-}
-
-async function removeEntry(i) {
-  const assetId = entries[i].assetId;
-  entries.splice(i, 1);
-  await deletePhoto(assetId);
-  saveEntries();
   updateAll();
 }
 
-async function clearAll() {
+function removeEntry(i) {
+  var aid = entries[i].assetId; entries.splice(i, 1);
+  deletePhoto(aid).then(function() { saveEntries(); updateAll(); });
+}
+
+function clearAll() {
   if (!entries.length) return;
   if (confirm('Clear all ' + entries.length + ' entries and photos?')) {
-    entries = [];
-    await clearAllPhotos();
-    saveEntries();
-    updateAll();
+    entries = []; clearAllPhotos().then(function() { saveEntries(); updateAll(); });
   }
 }
 
-// ─── Export Excel ───
+/* ═══ EXPORT ═══ */
 function exportXLSX() {
   if (!entries.length) return;
-  const empName = document.getElementById('empName').value.trim() || 'Unknown';
-  const rows = entries.map((e, i) => ({
-    'S.No': i + 1,
-    'Internal ID': e.internalId,
-    'Category': e.category,
-    'Asset ID': e.assetId,
-    'Equipment Name': e.equipment,
-    'Location / Ref': e.location,
-    'System Tag': e.systemTag,
-    'Asset Date': e.origDate,
-    'Condition / Remark': e.remark || '',
-    'Verified By': e.verifiedBy || empName,
-    'Verified At': e.verifiedAt,
-  }));
-
-  const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [{wch:5},{wch:10},{wch:8},{wch:28},{wch:30},{wch:18},{wch:14},{wch:14},{wch:20},{wch:16},{wch:20}];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'FA Verification');
-  const today = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `FA_Verification_${empName.replace(/\s+/g,'_')}_${today}.xlsx`);
-  showToast('Excel downloaded!', 'success');
-}
-
-// ─── Export photo report as HTML ───
-async function exportPhotoReport() {
-  const empName = document.getElementById('empName').value.trim() || 'Unknown';
-  const photos = await getAllPhotos();
-  if (!photos.length) { showToast('No photos to export', 'error'); return; }
-
-  const photoMap = {};
-  photos.forEach(p => { photoMap[p.assetId] = p.dataUrl; });
-
-  const today = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-  let html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FA Photo Report - ${empName} - ${new Date().toISOString().slice(0,10)}</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,system-ui,sans-serif;padding:20px;background:#f8f9fa;color:#1e293b}
-  h1{font-size:1.3rem;margin-bottom:4px}
-  .meta{font-size:0.8rem;color:#64748b;margin-bottom:20px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
-  .item{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08)}
-  .item img{width:100%;aspect-ratio:4/3;object-fit:cover}
-  .item .info{padding:12px}
-  .item .name{font-weight:700;font-size:0.9rem}
-  .item .detail{font-size:0.75rem;color:#64748b;margin-top:4px}
-  .no-photo-section{margin-top:24px}
-  .no-photo-section h2{font-size:1rem;margin-bottom:8px}
-  .no-photo-list{font-size:0.82rem;color:#64748b}
-  @media print{body{padding:10px}.item{break-inside:avoid}}
-</style></head><body>
-<h1>FA Verification — Photo Report</h1>
-<p class="meta">Verified by: ${empName} &bull; Generated: ${today} &bull; Durv and Associates LLP</p>
-<div class="grid">`;
-
-  const withPhoto = [];
-  const withoutPhoto = [];
-
-  entries.forEach((e, i) => {
-    if (photoMap[e.assetId]) {
-      withPhoto.push(e);
-      html += `<div class="item">
-        <img src="${photoMap[e.assetId]}" alt="${e.equipment||e.assetId}">
-        <div class="info">
-          <div class="name">${e.equipment || e.assetId}</div>
-          <div class="detail">Asset ID: ${e.assetId}</div>
-          <div class="detail">Location: ${e.location || '—'} &bull; ${e.remark || 'No remark'}</div>
-          <div class="detail">Scanned: ${e.verifiedAt}</div>
-        </div>
-      </div>`;
-    } else {
-      withoutPhoto.push(e);
-    }
-  });
-
-  html += `</div>`;
-
-  if (withoutPhoto.length) {
-    html += `<div class="no-photo-section"><h2>Assets without photos (${withoutPhoto.length})</h2><div class="no-photo-list">`;
-    withoutPhoto.forEach(e => {
-      html += `<p>${e.assetId} — ${e.equipment || '—'} (${e.location || '—'})</p>`;
+  var empName = document.getElementById('empName').value.trim() || 'Unknown';
+  getAllPhotos().then(function(photos) {
+    var pm = {}; photos.forEach(function(p) { pm[p.assetId] = p; });
+    var rows = entries.map(function(e, i) {
+      return { 'S.No': i+1, 'Internal ID': e.internalId, 'Category': e.category, 'Asset ID': e.assetId,
+        'Equipment': e.equipment, 'Location': e.location, 'System Tag': e.systemTag,
+        'Asset Date': e.origDate, 'Remark': e.remark||'', 'Verified By': e.verifiedBy||empName,
+        'Verified At': e.verifiedAt, 'Photo': pm[e.assetId] ? (pm[e.assetId].driveUrl||'Local') : 'No photo' };
     });
-    html += `</div></div>`;
-  }
-
-  html += `</body></html>`;
-
-  const blob = new Blob([html], { type: 'text/html' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `FA_Photos_${empName.replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('Photo report downloaded!', 'success');
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{wch:5},{wch:10},{wch:8},{wch:28},{wch:30},{wch:18},{wch:14},{wch:14},{wch:20},{wch:16},{wch:20},{wch:30}];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'FA Verification');
+    XLSX.writeFile(wb, 'FA_' + empName.replace(/\s+/g,'_') + '_' + new Date().toISOString().slice(0,10) + '.xlsx');
+    showToast('Excel downloaded', 'success');
+  });
 }
 
+function exportPhotoReport() {
+  var empName = document.getElementById('empName').value.trim() || 'Unknown';
+  getAllPhotos().then(function(photos) {
+    if (!photos.length) { showToast('No photos', 'error'); return; }
+    var pm = {}; photos.forEach(function(p) { pm[p.assetId] = p.dataUrl; });
+    var today = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FA Photos</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;padding:20px;background:#f8f9fa;color:#1e293b}h1{font-size:1.3rem;margin-bottom:4px}.meta{font-size:0.8rem;color:#64748b;margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.item{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08)}.item img{width:100%;aspect-ratio:4/3;object-fit:cover}.item .info{padding:12px}.item .name{font-weight:700;font-size:0.9rem}.item .detail{font-size:0.75rem;color:#64748b;margin-top:4px}.nps{margin-top:24px}.nps h2{font-size:1rem;margin-bottom:8px}.nps p{font-size:0.82rem;color:#64748b}@media print{body{padding:10px}.item{break-inside:avoid}}</style></head><body><h1>FA Verification Photo Report</h1><p class="meta">By: ' + empName + ' | ' + today + ' | Durv and Associates LLP</p><div class="grid">';
+    var wo = [];
+    entries.forEach(function(e) {
+      if (pm[e.assetId]) {
+        html += '<div class="item"><img src="' + pm[e.assetId] + '"><div class="info"><div class="name">' + (e.equipment||e.assetId) + '</div><div class="detail">ID: ' + e.assetId + '</div><div class="detail">' + (e.location||'-') + ' | ' + (e.remark||'-') + '</div><div class="detail">' + e.verifiedAt + '</div></div></div>';
+      } else { wo.push(e); }
+    });
+    html += '</div>';
+    if (wo.length) { html += '<div class="nps"><h2>No photo (' + wo.length + ')</h2>'; wo.forEach(function(e) { html += '<p>' + e.assetId + ' - ' + (e.equipment||'-') + '</p>'; }); html += '</div>'; }
+    html += '</body></html>';
+    var blob = new Blob([html], { type: 'text/html' }); var url = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = url;
+    a.download = 'FA_Photos_' + empName.replace(/\s+/g,'_') + '_' + new Date().toISOString().slice(0,10) + '.html';
+    a.click(); URL.revokeObjectURL(url); showToast('Report downloaded', 'success');
+  });
+}
+
+/* ═══ TOAST ═══ */
 function showToast(msg, type) {
-  const t = document.getElementById('toast');
-  t.textContent = msg; t.className = 'toast ' + type;
-  setTimeout(() => t.classList.add('show'), 10);
-  setTimeout(() => t.classList.remove('show'), 2800);
+  var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast ' + type;
+  setTimeout(function() { t.classList.add('show'); }, 10);
+  setTimeout(function() { t.classList.remove('show'); }, 2800);
 }
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
-
-// Init DB on load
-openPhotoDB().catch(() => {});
+/* ═══ INIT ═══ */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function() {});
+openPhotoDB().then(function() { updateAll(); updatePhotoQueueBar(); }).catch(function() {});
+initLock(); updateOnlineStatus();
+document.addEventListener('DOMContentLoaded', function() {
+  if (sheetUrl) { var el = document.getElementById('sheetUrl'); if (el) el.value = sheetUrl; }
+  if (apiToken) { var el2 = document.getElementById('apiToken'); if (el2) el2.value = apiToken; }
+  if (sheetUrl) updateSyncStatus('ok', 'Connected');
+});
 </script>
 </body>
 </html>
