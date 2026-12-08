@@ -737,11 +737,20 @@ function syncToSheet(entry) {
   if (!sheetUrl) return;
   var payload = JSON.parse(JSON.stringify(entry));
   payload.action = 'scan'; payload.token = apiToken;
-  fetch(sheetUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify(payload)
-  }).then(function() {
-    updateSyncStatus('ok', 'Synced: ' + new Date().toLocaleTimeString('en-IN'));
-  }).catch(function() { updateSyncStatus('err', 'Sync failed — saved locally'); });
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    if (res.status === 'ok') {
+      updateSyncStatus('ok', 'Synced: ' + new Date().toLocaleTimeString('en-IN'));
+    } else {
+      updateSyncStatus('err', res.message || 'Sync rejected');
+      showToast(res.message || 'Sync rejected', 'error');
+    }
+  }).catch(function(err) {
+    updateSyncStatus('err', 'Sync failed — saved locally');
+    console.error('Sync error:', err);
+  });
 }
 
 function uploadPhotoToDrive(assetId, dataUrl) {
@@ -749,14 +758,18 @@ function uploadPhotoToDrive(assetId, dataUrl) {
   var entry = entries.find(function(e) { return e.assetId === assetId; });
   var payload = { action: 'photo', token: apiToken, assetId: assetId,
     equipment: entry ? entry.equipment : assetId, imageData: dataUrl };
-  fetch(sheetUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify(payload)
   }).then(function(r) { return r.json(); }).then(function(res) {
     if (res.status === 'ok' && res.driveUrl) {
       markPhotoSynced(assetId, res.driveUrl);
+      showToast('Photo uploaded to Drive', 'success');
       updatePhotoQueueBar(); updateAll();
+    } else {
+      showToast(res.message || 'Photo upload failed', 'error');
     }
-  }).catch(function() { /* retry later */ });
+  }).catch(function(err) { console.error('Photo upload error:', err); });
 }
 
 function uploadPendingPhotos() {
@@ -779,12 +792,24 @@ function uploadPendingPhotos() {
 function testSync() {
   if (!sheetUrl) { showToast('Save URL first', 'error'); return; }
   updateSyncStatus('off', 'Testing...');
-  fetch(sheetUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify({ action: 'scan', token: apiToken, internalId:'TEST', category:'TEST',
       assetId:'TEST-001', equipment:'Test Entry', location:'TEST', systemTag:'TEST',
       origDate:'', remark:'Test from FA Scanner', verifiedBy:'Test', raw:'TEST' })
-  }).then(function() { updateSyncStatus('ok', 'Test sent'); showToast('Test row sent', 'success');
-  }).catch(function() { updateSyncStatus('err', 'Failed'); showToast('Sync failed', 'error'); });
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    if (res.status === 'ok') {
+      updateSyncStatus('ok', 'Test sent — check your Sheet');
+      showToast('Test row added to Sheet', 'success');
+    } else {
+      updateSyncStatus('err', res.message || 'Rejected');
+      showToast(res.message || 'Test failed', 'error');
+    }
+  }).catch(function(err) {
+    updateSyncStatus('err', 'Failed — check URL & token');
+    showToast('Sync failed — check console', 'error');
+    console.error('Test sync error:', err);
+  });
 }
 
 /* ═══ OFFLINE INDICATOR ═══ */
