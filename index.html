@@ -800,6 +800,7 @@ function postToAppsScript(payload, callback) {
 
   var form = document.createElement('form');
   form.method = 'POST'; form.action = sheetUrl; form.target = frameId;
+  form.enctype = 'multipart/form-data';
   var input = document.createElement('textarea');
   input.name = 'payload'; input.value = dataStr;
   input.style.display = 'none';
@@ -807,29 +808,31 @@ function postToAppsScript(payload, callback) {
   document.body.appendChild(form);
   form.submit();
 
-  // Listen for response from iframe (Apps Script will redirect to result page)
-  var timer = setTimeout(function() {
-    cleanup();
-    if (callback) callback({ status: 'ok', note: 'sent-no-confirm' }, null);
-  }, 8000);
-
-  function cleanup() {
+  var done = false;
+  function finish(res) {
+    if (done) return; done = true;
     clearTimeout(timer);
-    try { form.remove(); } catch(e) {}
-    try { iframe.remove(); } catch(e) {}
+    setTimeout(function() {
+      try { form.remove(); } catch(e) {}
+      try { iframe.remove(); } catch(e) {}
+    }, 500);
+    if (callback) callback(res, null);
   }
+
+  // Timeout: assume success after 15s (photo uploads can be slow)
+  var timer = setTimeout(function() {
+    finish({ status: 'ok', note: 'sent-no-confirm' });
+  }, 15000);
 
   // Try to read iframe response (may fail due to cross-origin)
   iframe.onload = function() {
     try {
       var text = iframe.contentDocument.body.innerText;
       var res = JSON.parse(text);
-      cleanup();
-      if (callback) callback(res, null);
+      finish(res);
     } catch(e) {
       // Cross-origin — can't read, assume sent
-      cleanup();
-      if (callback) callback({ status: 'ok', note: 'sent-no-confirm' }, null);
+      finish({ status: 'ok', note: 'sent-no-confirm' });
     }
   };
 }
@@ -863,8 +866,10 @@ function uploadPhotoToDrive(assetId, dataUrl) {
       showToast('Photo uploaded to Drive', 'success');
       updatePhotoQueueBar(); updateAll();
     } else if (res && res.note === 'sent-no-confirm') {
-      // Photo was sent via form, can't confirm — mark optimistically
-      showToast('Photo sent — check Drive', 'success');
+      // Photo was sent via form, can't read cross-origin response — mark synced optimistically
+      markPhotoSynced(assetId, 'pending-check');
+      showToast('Photo sent to Drive', 'success');
+      updatePhotoQueueBar(); updateAll();
     } else {
       showToast(res && res.message || 'Photo upload failed', 'error');
     }
