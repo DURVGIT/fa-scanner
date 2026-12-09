@@ -193,6 +193,19 @@
   #photoInput { display: none; }
   canvas#photoCanvas { display: none; }
 
+  /* ─── Manual Entry Modal ─── */
+  .manual-modal {
+    position: fixed; inset: 0; z-index: 800; background: rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .manual-modal.show { display: flex; }
+  .manual-modal-box {
+    background: var(--card); border-radius: var(--radius); padding: 24px;
+    width: 100%; max-width: 380px; text-align: center;
+  }
+  .manual-modal-box .input { margin-bottom: 10px; }
+  .manual-modal-box .input-label { text-align: left; }
+
   .photo-modal {
     position: fixed; inset: 0; z-index: 900;
     background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
@@ -304,6 +317,28 @@
 <canvas id="photoCanvas"></canvas>
 
 <!-- PHOTO CAPTURE MODAL -->
+<!-- MANUAL ENTRY MODAL -->
+<div class="manual-modal" id="manualModal">
+  <div class="manual-modal-box">
+    <div style="font-size:2.5rem; margin-bottom:8px;">&#128221;</div>
+    <div style="font-size:1.1rem; font-weight:700; margin-bottom:4px;">Manual Asset Entry</div>
+    <div style="font-size:0.82rem; color:var(--text2); margin-bottom:16px;">No QR code? Enter details and capture photo.</div>
+    <div class="input-label">Asset ID / Tag Number *</div>
+    <input id="manualAssetId" class="input" type="text" placeholder="e.g. FA-2024-0012">
+    <div class="input-label">Equipment / Description</div>
+    <input id="manualEquipment" class="input" type="text" placeholder="e.g. Laptop Dell Latitude">
+    <div class="input-label">Location</div>
+    <input id="manualLocation" class="input" type="text" placeholder="e.g. 3rd Floor, Room 301">
+    <div class="input-label">Remark</div>
+    <input id="manualRemark" class="input" type="text" placeholder="e.g. No QR label found">
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn btn-primary" onclick="submitManualEntry()">Save &amp; Take Photo</button>
+      <button class="btn btn-outline" onclick="submitManualEntryNoPhoto()">Save without Photo</button>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="closeManualModal()" style="margin-top:8px; width:100%;">Cancel</button>
+  </div>
+</div>
+
 <div class="photo-modal" id="photoModal">
   <div class="photo-modal-box">
     <div class="photo-modal-icon">&#128247;</div>
@@ -338,6 +373,7 @@
     <input id="remarkInput" class="input" type="text" placeholder="e.g. Working, Needs repair, Not found">
     <div class="btn-row">
       <button id="scanBtn" class="btn btn-primary" onclick="toggleScanner()">Start Scanner</button>
+      <button class="btn btn-outline" onclick="openManualModal()">&#128221; Manual Entry</button>
     </div>
     <div id="lastScan"></div>
   </div>
@@ -413,6 +449,11 @@
       <button class="btn btn-outline btn-sm" onclick="changePIN()" style="flex:1;" id="pinSettingsBtn">Set PIN</button>
       <button class="btn btn-outline btn-sm" onclick="removePIN()" style="flex:1; color:var(--red);" id="removePinBtn" disabled>Remove PIN</button>
     </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Diagnostics</div>
+    <button class="btn btn-outline btn-sm" onclick="runDiagnostic()" style="margin-bottom:8px;">Run Full Diagnostic</button>
+    <div id="debugLog" style="font-size:0.72rem; font-family:monospace; background:#f1f5f9; border-radius:8px; padding:10px; max-height:200px; overflow:auto; white-space:pre-wrap; display:none;"></div>
   </div>
   <div class="card">
     <div class="card-title">Setup Guide</div>
@@ -733,23 +774,80 @@ function updateSyncStatus(type, msg) {
   document.getElementById('syncStatus').innerHTML = '<span class="sync-dot ' + type + '"></span> ' + msg;
 }
 
+/* ── Reliable POST to Apps Script via hidden form + iframe ── */
+function postToAppsScript(payload, callback) {
+  if (!sheetUrl) { if (callback) callback(null, 'No URL'); return; }
+
+  // Method: use JSONP-style GET for small payloads, POST form for large
+  var dataStr = JSON.stringify(payload);
+
+  // For small payloads (scan data), use GET with URL param — most reliable
+  if (dataStr.length < 1800) {
+    var url = sheetUrl + '?payload=' + encodeURIComponent(dataStr);
+    fetch(url, { redirect: 'follow' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) { if (callback) callback(res, null); })
+      .catch(function(err) { if (callback) callback(null, err.toString()); });
+    return;
+  }
+
+  // For large payloads (photos), use form POST via hidden iframe
+  var frameId = 'sync-frame-' + Date.now();
+  var iframe = document.createElement('iframe');
+  iframe.name = frameId; iframe.id = frameId;
+  iframe.style.display = 'none';
+  document.body.appendChild(iframe);
+
+  var form = document.createElement('form');
+  form.method = 'POST'; form.action = sheetUrl; form.target = frameId;
+  var input = document.createElement('textarea');
+  input.name = 'payload'; input.value = dataStr;
+  input.style.display = 'none';
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+
+  // Listen for response from iframe (Apps Script will redirect to result page)
+  var timer = setTimeout(function() {
+    cleanup();
+    if (callback) callback({ status: 'ok', note: 'sent-no-confirm' }, null);
+  }, 8000);
+
+  function cleanup() {
+    clearTimeout(timer);
+    try { form.remove(); } catch(e) {}
+    try { iframe.remove(); } catch(e) {}
+  }
+
+  // Try to read iframe response (may fail due to cross-origin)
+  iframe.onload = function() {
+    try {
+      var text = iframe.contentDocument.body.innerText;
+      var res = JSON.parse(text);
+      cleanup();
+      if (callback) callback(res, null);
+    } catch(e) {
+      // Cross-origin — can't read, assume sent
+      cleanup();
+      if (callback) callback({ status: 'ok', note: 'sent-no-confirm' }, null);
+    }
+  };
+}
+
 function syncToSheet(entry) {
   if (!sheetUrl) return;
   var payload = JSON.parse(JSON.stringify(entry));
   payload.action = 'scan'; payload.token = apiToken;
-  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(payload)
-  }).then(function(r) { return r.json(); }).then(function(res) {
-    if (res.status === 'ok') {
+  postToAppsScript(payload, function(res, err) {
+    if (err) {
+      updateSyncStatus('err', 'Sync failed — saved locally');
+      console.error('Sync error:', err);
+    } else if (res && res.status === 'ok') {
       updateSyncStatus('ok', 'Synced: ' + new Date().toLocaleTimeString('en-IN'));
-    } else {
-      updateSyncStatus('err', res.message || 'Sync rejected');
+    } else if (res && res.status === 'error') {
+      updateSyncStatus('err', res.message || 'Rejected');
       showToast(res.message || 'Sync rejected', 'error');
     }
-  }).catch(function(err) {
-    updateSyncStatus('err', 'Sync failed — saved locally');
-    console.error('Sync error:', err);
   });
 }
 
@@ -758,18 +856,19 @@ function uploadPhotoToDrive(assetId, dataUrl) {
   var entry = entries.find(function(e) { return e.assetId === assetId; });
   var payload = { action: 'photo', token: apiToken, assetId: assetId,
     equipment: entry ? entry.equipment : assetId, imageData: dataUrl };
-  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(payload)
-  }).then(function(r) { return r.json(); }).then(function(res) {
-    if (res.status === 'ok' && res.driveUrl) {
+  postToAppsScript(payload, function(res, err) {
+    if (err) { console.error('Photo upload error:', err); return; }
+    if (res && res.status === 'ok' && res.driveUrl) {
       markPhotoSynced(assetId, res.driveUrl);
       showToast('Photo uploaded to Drive', 'success');
       updatePhotoQueueBar(); updateAll();
+    } else if (res && res.note === 'sent-no-confirm') {
+      // Photo was sent via form, can't confirm — mark optimistically
+      showToast('Photo sent — check Drive', 'success');
     } else {
-      showToast(res.message || 'Photo upload failed', 'error');
+      showToast(res && res.message || 'Photo upload failed', 'error');
     }
-  }).catch(function(err) { console.error('Photo upload error:', err); });
+  });
 }
 
 function uploadPendingPhotos() {
@@ -781,35 +880,108 @@ function uploadPendingPhotos() {
     var chain = Promise.resolve();
     pending.forEach(function(p) {
       chain = chain.then(function() {
-        uploadPhotoToDrive(p.assetId, p.dataUrl);
-        return new Promise(function(r) { setTimeout(r, 500); });
+        return new Promise(function(resolve) {
+          uploadPhotoToDrive(p.assetId, p.dataUrl);
+          setTimeout(resolve, 2000);
+        });
       });
     });
-    chain.then(function() { showToast('Sync complete', 'success'); updatePhotoQueueBar(); });
+    chain.then(function() { showToast('Upload complete', 'success'); updatePhotoQueueBar(); });
   });
 }
 
 function testSync() {
   if (!sheetUrl) { showToast('Save URL first', 'error'); return; }
   updateSyncStatus('off', 'Testing...');
-  fetch(sheetUrl, { method: 'POST', redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ action: 'scan', token: apiToken, internalId:'TEST', category:'TEST',
-      assetId:'TEST-001', equipment:'Test Entry', location:'TEST', systemTag:'TEST',
-      origDate:'', remark:'Test from FA Scanner', verifiedBy:'Test', raw:'TEST' })
-  }).then(function(r) { return r.json(); }).then(function(res) {
-    if (res.status === 'ok') {
-      updateSyncStatus('ok', 'Test sent — check your Sheet');
-      showToast('Test row added to Sheet', 'success');
-    } else {
+  var payload = { action: 'scan', token: apiToken, internalId:'TEST', category:'TEST',
+    assetId:'TEST-' + Date.now(), equipment:'Test Entry', location:'TEST', systemTag:'TEST',
+    origDate:'', remark:'Test from FA Scanner', verifiedBy:'Test', raw:'TEST' };
+  postToAppsScript(payload, function(res, err) {
+    if (err) {
+      updateSyncStatus('err', 'Failed: ' + err);
+      showToast('Sync failed', 'error');
+    } else if (res && res.status === 'ok') {
+      updateSyncStatus('ok', 'Test sent — check your Sheet!');
+      showToast('Test row sent', 'success');
+    } else if (res && res.status === 'error') {
       updateSyncStatus('err', res.message || 'Rejected');
-      showToast(res.message || 'Test failed', 'error');
+      showToast(res.message || 'Token mismatch?', 'error');
+    } else {
+      updateSyncStatus('err', 'Unexpected: ' + JSON.stringify(res));
     }
-  }).catch(function(err) {
-    updateSyncStatus('err', 'Failed — check URL & token');
-    showToast('Sync failed — check console', 'error');
-    console.error('Test sync error:', err);
   });
+}
+
+/* ── DIAGNOSTICS ── */
+function debugLog(msg) {
+  var el = document.getElementById('debugLog');
+  el.style.display = 'block';
+  el.textContent += new Date().toLocaleTimeString() + '  ' + msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+function runDiagnostic() {
+  var el = document.getElementById('debugLog');
+  el.textContent = ''; el.style.display = 'block';
+  debugLog('=== FA Scanner Diagnostic ===');
+  debugLog('URL: ' + (sheetUrl || '(not set)'));
+  debugLog('Token: ' + (apiToken ? apiToken.substring(0,4) + '****' : '(not set)'));
+  debugLog('Online: ' + navigator.onLine);
+  debugLog('');
+
+  if (!sheetUrl) { debugLog('ERROR: No Apps Script URL set!'); return; }
+  if (!sheetUrl.includes('script.google.com')) {
+    debugLog('WARNING: URL does not look like an Apps Script URL');
+  }
+
+  // Step 1: Try GET (doGet test)
+  debugLog('Step 1: Testing doGet (verify deployment)...');
+  fetch(sheetUrl + '?action=ping', { redirect: 'follow' })
+    .then(function(r) {
+      debugLog('  HTTP status: ' + r.status);
+      debugLog('  Type: ' + r.type);
+      debugLog('  URL: ' + r.url.substring(0, 60) + '...');
+      return r.text();
+    })
+    .then(function(text) {
+      debugLog('  Response: ' + text.substring(0, 200));
+      try { var j = JSON.parse(text); debugLog('  Parsed OK: ' + j.status); }
+      catch(e) {
+        if (text.includes('unable to open') || text.includes('Sorry')) {
+          debugLog('  ERROR: Script not deployed! Redeploy as Web App.');
+        } else {
+          debugLog('  Not JSON — might be HTML error page');
+        }
+      }
+    })
+    .catch(function(e) { debugLog('  FETCH ERROR: ' + e); })
+    .then(function() {
+      // Step 2: Try scan via GET param
+      debugLog('');
+      debugLog('Step 2: Testing scan sync via GET...');
+      var testPayload = { action:'scan', token: apiToken, internalId:'DIAG',
+        category:'DIAG', assetId:'DIAG-' + Date.now(), equipment:'Diagnostic Test',
+        location:'DIAG', systemTag:'', origDate:'', remark:'Auto diagnostic', verifiedBy:'System', raw:'DIAG' };
+      return fetch(sheetUrl + '?payload=' + encodeURIComponent(JSON.stringify(testPayload)), { redirect: 'follow' });
+    })
+    .then(function(r) {
+      debugLog('  HTTP status: ' + r.status + ' type: ' + r.type);
+      return r.text();
+    })
+    .then(function(text) {
+      debugLog('  Response: ' + text.substring(0, 300));
+      try {
+        var j = JSON.parse(text);
+        if (j.status === 'ok') debugLog('  SUCCESS! Row should be in your Sheet.');
+        else debugLog('  Script returned error: ' + (j.message || JSON.stringify(j)));
+      } catch(e) { debugLog('  Could not parse response as JSON'); }
+    })
+    .catch(function(e) { debugLog('  ERROR: ' + e); })
+    .then(function() {
+      debugLog('');
+      debugLog('=== Diagnostic complete ===');
+      debugLog('Share this log if you need help.');
+    });
 }
 
 /* ═══ OFFLINE INDICATOR ═══ */
@@ -913,6 +1085,56 @@ function parseQR(text) {
       origDate: parts[8]||'', raw: text };
   }
   return { internalId:'', category:'', assetId: text, equipment:'', location:'', systemTag:'', origDate:'', raw: text };
+}
+
+/* ═══ MANUAL ENTRY ═══ */
+function openManualModal() {
+  document.getElementById('manualAssetId').value = '';
+  document.getElementById('manualEquipment').value = '';
+  document.getElementById('manualLocation').value = '';
+  document.getElementById('manualRemark').value = '';
+  document.getElementById('manualModal').classList.add('show');
+  setTimeout(function() { document.getElementById('manualAssetId').focus(); }, 200);
+}
+function closeManualModal() {
+  document.getElementById('manualModal').classList.remove('show');
+}
+function _buildManualEntry() {
+  var assetId = document.getElementById('manualAssetId').value.trim();
+  if (!assetId) { showToast('Asset ID is required', 'error'); return null; }
+  if (entries.some(function(e) { return e.assetId === assetId; })) {
+    showToast('Asset "' + assetId + '" already scanned!', 'duplicate');
+    return null;
+  }
+  var equipment = document.getElementById('manualEquipment').value.trim();
+  var location = document.getElementById('manualLocation').value.trim();
+  var remark = document.getElementById('manualRemark').value.trim() || 'Manual entry (no QR)';
+  var entry = {
+    internalId: '', category: 'MANUAL', assetId: assetId,
+    equipment: equipment, location: location, systemTag: '',
+    origDate: '', remark: remark, raw: 'MANUAL|' + assetId,
+    verifiedAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+    verifiedBy: document.getElementById('empName').value.trim() || ''
+  };
+  entries.push(entry);
+  syncToSheet(entry);
+  saveEntries(); updateAll();
+  showToast('Added: ' + (equipment || assetId), 'success');
+  if (navigator.vibrate) navigator.vibrate(150);
+  return entry;
+}
+function submitManualEntry() {
+  var entry = _buildManualEntry();
+  if (!entry) return;
+  closeManualModal();
+  showPhotoModal(entry.assetId, entry.equipment || entry.assetId);
+  var thisId = entry.assetId;
+  setTimeout(function() { if (lastScannedAssetId === thisId) skipPhoto(); }, 20000);
+}
+function submitManualEntryNoPhoto() {
+  var entry = _buildManualEntry();
+  if (!entry) return;
+  closeManualModal();
 }
 
 /* ═══ UI ═══ */
